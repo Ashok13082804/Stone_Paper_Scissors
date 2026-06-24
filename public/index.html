@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPS Cyber Arena | Intelligent Game Platform</title>
+    
+    <!-- Styling & Fonts -->
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;800&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Third Party Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous" defer></script>
+    <script src="/socket.io/socket.io.js" defer></script>
+</head>
+<body class="dark-theme">
+    <!-- Particle Canvas background -->
+    <canvas id="particle-canvas"></canvas>
+    
+    <div id="app-container">
+        <!-- ================= AUTH SCREEN ================= -->
+        <section id="auth-screen" class="view active">
+            <div class="auth-card glass-panel">
+                <div class="brand">
+                    <h1>🪨📄✂️</h1>
+                    <h2>SPS CYBER ARENA</h2>
+                    <p class="subtitle">The Ultimate Intelligent Clash</p>
+                </div>
+                
+                <div class="tab-selectors">
+                    <button id="tab-login" class="tab-btn active" onclick="switchAuthTab('login')">LOGIN</button>
+                    <button id="tab-signup" class="tab-btn" onclick="switchAuthTab('signup')">SIGN UP</button>
+                </div>
+                
+                <form id="auth-form" onsubmit="handleAuthSubmit(event)">
+                    <div class="input-group">
+                        <i class="fa-solid fa-user"></i>
+                        <input type="text" id="auth-username" placeholder="Username" required minlength="3" maxlength="15">
+                    </div>
+                    
+                    <div class="input-group">
+                        <i class="fa-solid fa-lock"></i>
+                        <input type="password" id="auth-password" placeholder="Password" required minlength="6">
+                    </div>
+                    
+                    <button type="submit" id="auth-submit-btn" class="glow-btn">ENTER ARENA</button>
+                </form>
+                
+                <div class="guest-container">
+                    <span class="divider">OR</span>
+                    <button onclick="enterAsGuest()" class="flat-btn">Play as Guest</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= LOBBY DASHBOARD ================= -->
+        <section id="lobby-screen" class="view">
+            <!-- Header -->
+            <header class="lobby-header glass-panel">
+                <div class="logo">
+                    <span class="logo-emoji">⚡</span>
+                    <h1>CYBER ARENA</h1>
+                </div>
+                <div class="profile-summary">
+                    <div class="avatar-wrapper" onclick="openCustomizerModal()">
+                        <img id="user-avatar" src="https://api.dicebear.com/7.x/bottts/svg?seed=default" alt="Avatar">
+                        <div class="avatar-overlay"><i class="fa-solid fa-pen"></i></div>
+                    </div>
+                    <div class="user-meta">
+                        <h4 id="user-username">Player_One</h4>
+                        <span id="user-title" class="user-badge">Rookie</span>
+                    </div>
+                    <div class="level-badge" id="user-level">Lvl 1</div>
+                    <div class="xp-bar-container">
+                        <div class="xp-bar" id="user-xp-bar" style="width: 0%"></div>
+                        <span id="user-xp-text" class="xp-text">0 / 200 XP</span>
+                    </div>
+                    <button onclick="handleLogout()" class="icon-btn hover-danger" title="Logout"><i class="fa-solid fa-right-from-bracket"></i></button>
+                </div>
+            </header>
+
+            <!-- Main Dashboard Layout -->
+            <div class="lobby-grid">
+                <!-- LEFT PANEL: STATS & CONTROLS -->
+                <div class="lobby-left">
+                    <div class="navigation-panel glass-panel">
+                        <button class="nav-tab active" onclick="switchLobbyTab('play-menu')"><i class="fa-solid fa-gamepad"></i> Play Arena</button>
+                        <button class="nav-tab" onclick="switchLobbyTab('stats-panel')"><i class="fa-solid fa-chart-line"></i> Analytics & History</button>
+                        <button class="nav-tab" onclick="switchLobbyTab('leaderboard-panel')"><i class="fa-solid fa-trophy"></i> Leaderboards</button>
+                        <button class="nav-tab" onclick="switchLobbyTab('achievements-panel')"><i class="fa-solid fa-medal"></i> Achievements</button>
+                        <button class="nav-tab" onclick="switchLobbyTab('challenges-panel')"><i class="fa-solid fa-calendar-check"></i> Daily Missions</button>
+                        <button class="nav-tab" onclick="switchLobbyTab('replays-panel')"><i class="fa-solid fa-video"></i> Match Replays</button>
+                    </div>
+
+                    <!-- Audio Controls panel -->
+                    <div class="audio-panel glass-panel">
+                        <h3><i class="fa-solid fa-sliders"></i> System Settings</h3>
+                        <div class="control-row">
+                            <label>Sound Effects</label>
+                            <button id="sfx-toggle" onclick="toggleMuteSFX()" class="toggle-btn checked">ON</button>
+                        </div>
+                        <div class="control-row">
+                            <label>Music</label>
+                            <button id="music-toggle" onclick="toggleMuteMusic()" class="toggle-btn checked">ON</button>
+                        </div>
+                        <div class="control-row flex-column">
+                            <label>Volume</label>
+                            <input type="range" id="volume-slider" min="0" max="100" value="50" oninput="changeVolume(this.value)">
+                        </div>
+
+                        <!-- Now Playing -->
+                        <div class="now-playing-bar">
+                            <div class="np-info">
+                                <span class="np-label">♪ NOW PLAYING</span>
+                                <span id="now-playing-num" class="np-num">1 / 22</span>
+                            </div>
+                            <div id="now-playing-name" class="np-name">Cyber Pulse</div>
+                            <div class="np-controls">
+                                <button id="music-prev-btn" onclick="SoundEngine.prevTrack()" title="Previous Track">&#9664;</button>
+                                <button id="music-shuffle-btn" onclick="toggleShuffle()" title="Shuffle: OFF">&#10227;</button>
+                                <button id="music-next-btn" onclick="SoundEngine.nextTrack()" title="Next Track">&#9654;</button>
+                            </div>
+                        </div>
+
+                        <!-- 22 Track List -->
+                        <div class="track-list" id="track-list">
+                        </div>
+
+                        <div class="control-row" style="margin-top:0.8rem">
+                            <label>Theme</label>
+                            <button onclick="toggleTheme()" class="toggle-btn"><i class="fa-solid fa-circle-half-stroke"></i> Switch</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT PANEL: CONTENT AREAS -->
+                <div class="lobby-right">
+                    <!-- SUB-VIEW: PLAY OPTIONS -->
+                    <div id="tab-play-menu" class="lobby-subview active">
+                        <div class="play-options-grid">
+                            
+                            <!-- VS AI -->
+                            <div class="play-card glass-panel glow-hover">
+                                <div class="card-icon"><i class="fa-solid fa-microchip"></i></div>
+                                <h2>VS AI OPPONENT</h2>
+                                <p>Challenge our pattern-learning neural network.</p>
+                                <div class="play-config">
+                                    <div class="config-row">
+                                        <label>Difficulty</label>
+                                        <select id="ai-difficulty">
+                                            <option value="easy">Easy (Randomizer)</option>
+                                            <option value="medium">Medium (Markov Lvl 1)</option>
+                                            <option value="hard">Hard (Markov Lvl 2)</option>
+                                            <option value="expert" selected>Expert (Ensemble ML)</option>
+                                        </select>
+                                    </div>
+                                    <div class="config-row">
+                                        <label>Game Mode</label>
+                                        <select id="ai-mode" onchange="updateModeInfo(this.value)">
+                                            <option value="classic">Classic (3 choices)</option>
+                                            <option value="lizardSpock">Lizard Spock (5 choices)</option>
+                                            <option value="elemental">Elemental (5 elements)</option>
+                                        </select>
+                                    </div>
+                                    <div class="config-row">
+                                        <label>Format</label>
+                                        <select id="ai-rounds">
+                                            <option value="1">Sudden Death (1 round)</option>
+                                            <option value="3" selected>Best of 3</option>
+                                            <option value="5">Best of 5</option>
+                                            <option value="999">Infinite Play</option>
+                                        </select>
+                                    </div>
+                                    <div class="config-row">
+                                        <label>Random Power-ups</label>
+                                        <input type="checkbox" id="ai-powerups" checked>
+                                    </div>
+                                    <div class="config-row">
+                                        <label>Select Match Mode</label>
+                                        <select id="ai-match-type">
+                                            <option value="quick" selected>Quick Match</option>
+                                            <option value="survival">Survival (3 Lives)</option>
+                                            <option value="timeattack">Time Attack (60s)</option>
+                                            <option value="boss">AI Boss Battle (Harder!)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <button onclick="startSinglePlayer()" class="play-btn">LAUNCH BATTLE</button>
+                            </div>
+
+                            <!-- LOCAL TWO PLAYER -->
+                            <div class="play-card glass-panel glow-hover">
+                                <div class="card-icon"><i class="fa-solid fa-users"></i></div>
+                                <h2>LOCAL MULTIPLAYER</h2>
+                                <p>Pass-and-play matches on the same device.</p>
+                                <div class="play-config">
+                                    <div class="config-row">
+                                        <label>Game Mode</label>
+                                        <select id="local-mode">
+                                            <option value="classic">Classic (3 choices)</option>
+                                            <option value="lizardSpock">Lizard Spock</option>
+                                            <option value="elemental">Elemental</option>
+                                        </select>
+                                    </div>
+                                    <div class="config-row">
+                                        <label>Format</label>
+                                        <select id="local-rounds">
+                                            <option value="3" selected>Best of 3</option>
+                                            <option value="5">Best of 5</option>
+                                            <option value="1">Sudden Death</option>
+                                        </select>
+                                    </div>
+                                    <div class="config-row">
+                                        <label>Power-ups</label>
+                                        <input type="checkbox" id="local-powerups">
+                                    </div>
+                                </div>
+                                <button onclick="startLocalGame()" class="play-btn-alt">START LOCAL DUEL</button>
+                            </div>
+
+                            <!-- ONLINE MULTIPLAYER -->
+                            <div class="play-card glass-panel glow-hover online-card">
+                                <div class="card-icon"><i class="fa-solid fa-globe"></i></div>
+                                <h2>MULTIPLAYER ONLINE</h2>
+                                <p>Duel real opponents over Socket.IO WebSockets.</p>
+                                
+                                <div class="online-options">
+                                    <button onclick="startMatchmaking()" class="multiplayer-option-btn glow-cyan">
+                                        <i class="fa-solid fa-bolt"></i> Quick Matchmaking
+                                    </button>
+                                    
+                                    <div class="private-room-panel">
+                                        <h4>Private Room</h4>
+                                        <div class="private-config">
+                                            <select id="online-mode">
+                                                <option value="classic">Classic</option>
+                                                <option value="lizardSpock">Lizard Spock</option>
+                                                <option value="elemental">Elemental</option>
+                                            </select>
+                                            <select id="online-rounds">
+                                                <option value="3">Best of 3</option>
+                                                <option value="5">Best of 5</option>
+                                            </select>
+                                            <label><input type="checkbox" id="online-powerups" checked> Power-ups</label>
+                                        </div>
+                                        <button onclick="createPrivateRoom()" class="flat-btn"><i class="fa-solid fa-plus"></i> Create Code</button>
+                                        
+                                        <div class="join-room-input">
+                                            <input type="text" id="room-code-input" placeholder="Room Code (6 chars)">
+                                            <button onclick="joinPrivateRoom()"><i class="fa-solid fa-right-to-bracket"></i> Join</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- TOURNAMENT MODE -->
+                            <div class="play-card glass-panel glow-hover">
+                                <div class="card-icon"><i class="fa-solid fa-sitemap"></i></div>
+                                <h2>TOURNAMENT SYSTEM</h2>
+                                <p>8-Player knockout tournament against AI champions.</p>
+                                <div class="play-config">
+                                    <div class="config-row">
+                                        <label>Mode</label>
+                                        <select id="tournament-mode">
+                                            <option value="classic">Classic</option>
+                                            <option value="lizardSpock">Lizard Spock</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <button onclick="startTournament()" class="play-btn">START CUP</button>
+                            </div>
+
+                            <!-- MINI GAMES -->
+                            <div class="play-card glass-panel glow-hover minigame-card">
+                                <div class="card-icon"><i class="fa-solid fa-puzzle-piece"></i></div>
+                                <h2>SKILL MINI-GAMES</h2>
+                                <p>Speed, reflex, memory, and guess training.</p>
+                                <div class="minigames-buttons">
+                                    <button onclick="startMiniGame('reflex')">🎯 Reflex Test</button>
+                                    <button onclick="startMiniGame('speed')">⚡ Speed Round</button>
+                                    <button onclick="startMiniGame('memory')">🧠 Memory Match</button>
+                                    <button onclick="startMiniGame('guess')">🔮 Predict AI</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUB-VIEW: ANALYTICS & STATS -->
+                    <div id="tab-stats-panel" class="lobby-subview">
+                        <div class="stats-container">
+                            <div class="stats-overview-grid">
+                                <div class="mini-stat-card glass-panel">
+                                    <span class="stat-label">Games Played</span>
+                                    <h2 id="stats-played">0</h2>
+                                </div>
+                                <div class="mini-stat-card glass-panel">
+                                    <span class="stat-label">Wins</span>
+                                    <h2 id="stats-wins" class="text-green">0</h2>
+                                </div>
+                                <div class="mini-stat-card glass-panel">
+                                    <span class="stat-label">Losses</span>
+                                    <h2 id="stats-losses" class="text-red">0</h2>
+                                </div>
+                                <div class="mini-stat-card glass-panel">
+                                    <span class="stat-label">Win Rate</span>
+                                    <h2 id="stats-winrate">0%</h2>
+                                </div>
+                                <div class="mini-stat-card glass-panel">
+                                    <span class="stat-label">Longest Win Streak</span>
+                                    <h2 id="stats-streak" class="text-gold">0</h2>
+                                </div>
+                            </div>
+
+                            <div class="charts-row">
+                                <div class="chart-card glass-panel">
+                                    <h3>Move Frequencies</h3>
+                                    <canvas id="chart-move-frequency"></canvas>
+                                </div>
+                                <div class="chart-card glass-panel">
+                                    <h3>Heatmap of Selections</h3>
+                                    <div class="heatmap-wrapper">
+                                        <table class="heatmap-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Last Move</th>
+                                                    <th>Rock</th>
+                                                    <th>Paper</th>
+                                                    <th>Scissors</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="heatmap-body">
+                                                <!-- Populated dynamically -->
+                                                <tr><td>Rock</td><td class="hm-cell" data-val="0">0%</td><td class="hm-cell" data-val="0">0%</td><td class="hm-cell" data-val="0">0%</td></tr>
+                                                <tr><td>Paper</td><td class="hm-cell" data-val="0">0%</td><td class="hm-cell" data-val="0">0%</td><td class="hm-cell" data-val="0">0%</td></tr>
+                                                <tr><td>Scissors</td><td class="hm-cell" data-val="0">0%</td><td class="hm-cell" data-val="0">0%</td><td class="hm-cell" data-val="0">0%</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="history-card glass-panel">
+                                <h3>Match History Log</h3>
+                                <div class="table-wrapper">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Opponent</th>
+                                                <th>Mode</th>
+                                                <th>Score</th>
+                                                <th>Result</th>
+                                                <th>XP Earned</th>
+                                                <th>Date</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="history-tbody">
+                                            <tr><td colspan="6" class="text-center">No matches played yet.</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUB-VIEW: LEADERBOARDS -->
+                    <div id="tab-leaderboard-panel" class="lobby-subview">
+                        <div class="leaderboard-container glass-panel">
+                            <h2>GLOBAL CHAMPIONS LEADERBOARD</h2>
+                            <div class="table-wrapper">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Rank</th>
+                                            <th>Player</th>
+                                            <th>XP</th>
+                                            <th>Level</th>
+                                            <th>Wins</th>
+                                            <th>Games</th>
+                                            <th>Streak</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="leaderboard-tbody">
+                                        <tr><td colspan="7" class="text-center">Loading leaderboard data...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUB-VIEW: ACHIEVEMENTS -->
+                    <div id="tab-achievements-panel" class="lobby-subview">
+                        <div class="achievements-grid" id="achievements-container">
+                            <!-- Populated Dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- SUB-VIEW: CHALLENGES -->
+                    <div id="tab-challenges-panel" class="lobby-subview">
+                        <div class="challenges-container glass-panel">
+                            <h2>Daily Missions</h2>
+                            <p class="subtitle">Complete missions to earn XP and titles!</p>
+                            <div class="challenge-list" id="challenges-container-list">
+                                <!-- Populated Dynamically -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUB-VIEW: REPLAYS -->
+                    <div id="tab-replays-panel" class="lobby-subview">
+                        <div class="replays-container glass-panel">
+                            <h2>Saved Replays</h2>
+                            <p class="subtitle">Download and review your past matches to study patterns!</p>
+                            
+                            <div class="replay-actions">
+                                <label class="upload-btn">
+                                    <input type="file" id="replay-file-input" accept=".json" onchange="uploadReplayFile(event)">
+                                    <i class="fa-solid fa-upload"></i> Upload Replay File (.json)
+                                </label>
+                            </div>
+
+                            <div class="table-wrapper">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Opponent</th>
+                                            <th>Mode</th>
+                                            <th>Final Score</th>
+                                            <th>Played At</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="replays-tbody">
+                                        <!-- Populated dynamically from localStorage saves -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= GAMEPLAY ARENA ================= -->
+        <section id="game-screen" class="view">
+            <div class="arena-container">
+                <!-- Arena Header / Scoreboards -->
+                <div class="arena-header glass-panel">
+                    <!-- P1 Panel -->
+                    <div class="arena-player p1-panel">
+                        <div class="avatar-wrapper">
+                            <img id="arena-p1-avatar" src="https://api.dicebear.com/7.x/bottts/svg?seed=default" alt="P1">
+                        </div>
+                        <div class="player-info">
+                            <h3 id="arena-p1-username">Player One</h3>
+                            <span id="arena-p1-badge" class="badge">Rookie</span>
+                            <div class="powerup-slot" id="arena-p1-powerup-slot" title="Your Active Powerup">No Powerup</div>
+                        </div>
+                    </div>
+
+                    <!-- Center Score -->
+                    <div class="score-board">
+                        <div class="format-indicator" id="arena-format">BEST OF 3</div>
+                        <div class="scores">
+                            <span id="arena-p1-score">0</span>
+                            <span class="colon">:</span>
+                            <span id="arena-p2-score">0</span>
+                        </div>
+                        <div class="round-tracker" id="arena-round-number">ROUND 1</div>
+                        <div class="timer" id="arena-timer">15</div>
+                    </div>
+
+                    <!-- P2 Panel -->
+                    <div class="arena-player p2-panel">
+                        <div class="player-info text-right">
+                            <h3 id="arena-p2-username">AI Opponent</h3>
+                            <span id="arena-p2-badge" class="badge">Expert AI</span>
+                            <div class="powerup-slot" id="arena-p2-powerup-slot" title="Opponent's Powerup Slot">No Powerup</div>
+                        </div>
+                        <div class="avatar-wrapper">
+                            <img id="arena-p2-avatar" src="https://api.dicebear.com/7.x/bottts/svg?seed=ai" alt="P2">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Center Battleground (Animations & Actions) -->
+                <div class="battleground glass-panel">
+                    <div class="clash-arena">
+                        <!-- P1 Hand representation -->
+                        <div class="clash-hand p1-hand-wrapper" id="p1-hand-anim">
+                            <div class="hand-symbol" id="p1-hand-symbol">✊</div>
+                            <div class="hand-label" id="p1-choice-reveal">Ready</div>
+                        </div>
+
+                        <!-- VS Indicator -->
+                        <div class="vs-text" id="clash-vs-text">VS</div>
+
+                        <!-- P2 Hand representation -->
+                        <div class="clash-hand p2-hand-wrapper" id="p2-hand-anim">
+                            <div class="hand-symbol" id="p2-hand-symbol">✊</div>
+                            <div class="hand-label" id="p2-choice-reveal">Ready</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Feedback banner -->
+                    <div class="clash-result" id="arena-clash-result">MAKE YOUR MOVE</div>
+                </div>
+
+                <!-- Controls, Webcam Feed and Smart Hints Drawer -->
+                <div class="arena-footer">
+                    <!-- Camera and Voice calibration panel -->
+                    <div class="input-feed-panel glass-panel">
+                        <div class="feed-header">
+                            <h3><i class="fa-solid fa-gamepad"></i> Input Controls</h3>
+                            <div class="feed-toggles">
+                                <button onclick="toggleWebcam()" id="btn-camera-toggle" class="icon-btn" title="Webcam Gesture Move"><i class="fa-solid fa-video-slash"></i></button>
+                                <button onclick="toggleVoice()" id="btn-voice-toggle" class="icon-btn" title="Voice Move"><i class="fa-solid fa-microphone-slash"></i></button>
+                            </div>
+                        </div>
+                        <div class="webcam-preview-box">
+                            <video id="webcam-video" autoplay playsinline style="display:none;"></video>
+                            <canvas id="webcam-canvas" style="display:none;"></canvas>
+                            <div id="webcam-fallback-msg" class="preview-msg">Camera Off</div>
+                        </div>
+                        <div class="voice-status-box" id="voice-indicator" style="display: none;">
+                            <span class="pulse-indicator"></span> Voice Active: Speak Move
+                        </div>
+                    </div>
+
+                    <!-- Choices Selection panel -->
+                    <div class="move-selection-panel glass-panel">
+                        <h3>SELECT MOVE</h3>
+                        <div class="move-buttons-container" id="move-btn-container">
+                            <!-- Injected dynamically based on Mode -->
+                        </div>
+                        
+                        <div class="powerup-buttons-container" id="powerup-btn-container" style="display:none;">
+                            <button id="btn-use-shield" class="powerup-btn" onclick="usePowerup('shield')">🛡️ Shield</button>
+                            <button id="btn-use-double" class="powerup-btn" onclick="usePowerup('double')">⚡ Double Points</button>
+                            <button id="btn-use-spy" class="powerup-btn" onclick="usePowerup('spy')">👁️ Spy (Reveal)</button>
+                            <button id="btn-use-thief" class="powerup-btn" onclick="usePowerup('thief')">💸 Thief (-1 Opponent)</button>
+                        </div>
+                    </div>
+
+                    <!-- Smart Hints Panel -->
+                    <div class="hints-panel glass-panel" id="smart-hints-panel">
+                        <h3><i class="fa-solid fa-brain"></i> AI Smart Hints</h3>
+                        <div class="hints-content">
+                            <p id="hint-text">Analytics loading... Play a round to begin predictions.</p>
+                            <div class="hint-meters">
+                                <div class="meter-bar">
+                                    <span class="meter-label">Move Probability</span>
+                                    <div class="bar-bg">
+                                        <div class="bar-fill" id="hint-prob-bar" style="width: 0%"></div>
+                                    </div>
+                                    <span id="hint-prob-text" class="meter-val">0%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Arena Controls -->
+                <div class="arena-controls">
+                    <button onclick="confirmExitGame()" class="btn-danger"><i class="fa-solid fa-arrow-left"></i> Exit Battle</button>
+                </div>
+            </div>
+            
+            <!-- Multiplayer In-Game Chat Drawer -->
+            <div id="chat-drawer" class="chat-drawer glass-panel">
+                <div class="chat-header">
+                    <h4>Room Chat</h4>
+                    <button onclick="toggleChatDrawer()"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="chat-messages" id="chat-messages-container"></div>
+                <div class="quick-emojis">
+                    <button onclick="sendEmojiReaction('👍')">👍</button>
+                    <button onclick="sendEmojiReaction('😮')">😮</button>
+                    <button onclick="sendEmojiReaction('🔥')">🔥</button>
+                    <button onclick="sendEmojiReaction('😂')">😂</button>
+                    <button onclick="sendEmojiReaction('👑')">👑</button>
+                </div>
+                <div class="chat-input-row">
+                    <input type="text" id="chat-input" placeholder="Type message..." maxlength="100" onkeydown="if(event.key === 'Enter') sendChatMessage()">
+                    <button onclick="sendChatMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+                </div>
+            </div>
+            <button id="chat-trigger-btn" class="chat-trigger" onclick="toggleChatDrawer()" style="display:none;"><i class="fa-solid fa-comment-dots"></i> Chat</button>
+        </section>
+
+        <!-- ================= REPLAY VIEWER SCREEN ================= -->
+        <section id="replay-screen" class="view">
+            <div class="arena-container">
+                <div class="arena-header glass-panel">
+                    <div class="arena-player">
+                        <h3 id="replay-p1-username">Player 1</h3>
+                    </div>
+                    <div class="score-board">
+                        <div class="format-indicator">REPLAY SYSTEM</div>
+                        <div class="scores">
+                            <span id="replay-p1-score">0</span>
+                            <span class="colon">:</span>
+                            <span id="replay-p2-score">0</span>
+                        </div>
+                        <div class="round-tracker" id="replay-round-number">ROUND 1</div>
+                    </div>
+                    <div class="arena-player text-right">
+                        <h3 id="replay-p2-username">Player 2</h3>
+                    </div>
+                </div>
+
+                <div class="battleground glass-panel">
+                    <div class="clash-arena">
+                        <div class="clash-hand p1-hand-wrapper" id="replay-p1-hand">
+                            <div class="hand-symbol" id="replay-p1-symbol">✊</div>
+                            <div class="hand-label" id="replay-p1-label">Choice</div>
+                        </div>
+                        <div class="vs-text">VS</div>
+                        <div class="clash-hand p2-hand-wrapper" id="replay-p2-hand">
+                            <div class="hand-symbol" id="replay-p2-symbol">✊</div>
+                            <div class="hand-label" id="replay-p2-label">Choice</div>
+                        </div>
+                    </div>
+                    <div class="clash-result" id="replay-clash-result">REPLAY INACTIVE</div>
+                </div>
+
+                <div class="replay-controls glass-panel">
+                    <button onclick="replayFirstStep()" title="First Step"><i class="fa-solid fa-backward-step"></i></button>
+                    <button onclick="replayPrevStep()" title="Previous"><i class="fa-solid fa-backward"></i></button>
+                    <button onclick="toggleReplayAutoplay()" id="btn-replay-play" title="Play/Pause"><i class="fa-solid fa-play"></i></button>
+                    <button onclick="replayNextStep()" title="Next"><i class="fa-solid fa-forward"></i></button>
+                    <button onclick="replayLastStep()" title="Last Step"><i class="fa-solid fa-forward-step"></i></button>
+                    <span id="replay-timeline-text">Round 0 of 0</span>
+                    <button onclick="exitReplayViewer()" class="btn-danger">Exit Replay</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TOURNAMENT VIEW ================= -->
+        <section id="tournament-screen" class="view">
+            <div class="tournament-container glass-panel">
+                <h2>TOURNAMENT BRACKETS</h2>
+                <p class="subtitle">Knockout Phase. Defeat your opponents to lift the cup!</p>
+                
+                <div class="bracket-wrapper" id="bracket-container">
+                    <!-- Brackets will be rendered dynamically here -->
+                </div>
+                
+                <div class="tournament-status-bar">
+                    <h3 id="tournament-status-msg">Click start to run.</h3>
+                    <button id="btn-tournament-play-match" class="play-btn" onclick="playNextTournamentMatch()" style="display:none;">PLAY NEXT MATCH</button>
+                    <button onclick="exitTournamentMode()" class="btn-danger">Quit Tournament</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- ================= CUSTOMIZATION MODAL ================= -->
+    <div id="customizer-modal" class="modal">
+        <div class="modal-content glass-panel animate-zoom">
+            <div class="modal-header">
+                <h2>Customization Shop</h2>
+                <span class="close-btn" onclick="closeCustomizerModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <h3>Select Avatar</h3>
+                <div class="avatar-selections">
+                    <img class="avatar-choice" onclick="selectAvatarChoice('default')" src="https://api.dicebear.com/7.x/bottts/svg?seed=default" alt="Avatar">
+                    <img class="avatar-choice" onclick="selectAvatarChoice('cyber')" src="https://api.dicebear.com/7.x/bottts/svg?seed=cyber" alt="Avatar">
+                    <img class="avatar-choice" onclick="selectAvatarChoice('phoenix')" src="https://api.dicebear.com/7.x/bottts/svg?seed=phoenix" alt="Avatar">
+                    <img class="avatar-choice" onclick="selectAvatarChoice('shadow')" src="https://api.dicebear.com/7.x/bottts/svg?seed=shadow" alt="Avatar">
+                    <img class="avatar-choice" onclick="selectAvatarChoice('titan')" src="https://api.dicebear.com/7.x/bottts/svg?seed=titan" alt="Avatar">
+                    <img class="avatar-choice" onclick="selectAvatarChoice('valkyrie')" src="https://api.dicebear.com/7.x/bottts/svg?seed=valkyrie" alt="Avatar">
+                </div>
+
+                <h3>Select Title</h3>
+                <div class="title-selections" id="title-choices-container">
+                    <span class="title-choice unlocked" onclick="selectTitleChoice('Rookie')">Rookie</span>
+                    <span class="title-choice locked" id="title-locked-veteran" onclick="selectTitleChoice('Veteran')">Veteran (Lvl 5)</span>
+                    <span class="title-choice locked" id="title-locked-slayer" onclick="selectTitleChoice('Expert Slayer')">Expert Slayer (Ach)</span>
+                    <span class="title-choice locked" id="title-locked-god" onclick="selectTitleChoice('Grandmaster')">Grandmaster (Lvl 10)</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button onclick="saveCustomizations()" class="play-btn">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Matchmaking Modal -->
+    <div id="matchmaking-modal" class="modal">
+        <div class="modal-content glass-panel text-center">
+            <h3><i class="fa-solid fa-spinner fa-spin text-cyan"></i> FINDING OPPONENT</h3>
+            <p>Scanning the cyber arena for matches...</p>
+            <div class="matchmaking-timer" id="matchmaking-duration">0:00</div>
+            <button onclick="cancelMatchmaking()" class="btn-danger">Cancel Matchmaking</button>
+        </div>
+    </div>
+
+    <!-- Private Room Code Modal -->
+    <div id="room-code-modal" class="modal">
+        <div class="modal-content glass-panel text-center room-waiting-card">
+
+            <!-- Header -->
+            <div class="rwc-header">
+                <div class="rwc-icon">🏠</div>
+                <h3 class="rwc-title">ROOM CREATED</h3>
+                <p class="rwc-sub">Share this code with your opponent</p>
+            </div>
+
+            <!-- Host ID Badge -->
+            <div class="rwc-host-badge">
+                <span class="rwc-host-label">HOST ID</span>
+                <span id="rwc-host-id" class="rwc-host-id-val">—</span>
+            </div>
+
+            <!-- Room Code Big Display -->
+            <div class="rwc-code-block">
+                <div class="rwc-code-label">ROOM CODE</div>
+                <div class="rwc-code-row">
+                    <h1 id="modal-room-code" class="rwc-code-text">XXXXXX</h1>
+                    <button class="rwc-copy-btn" id="rwc-copy-btn" onclick="copyRoomCode()" title="Copy Code">
+                        <i class="fa-regular fa-copy"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Waiting Pulse -->
+            <div class="rwc-waiting">
+                <div class="rwc-pulse-ring"></div>
+                <div class="rwc-pulse-dot"></div>
+                <span id="rwc-waiting-text">Waiting for opponent to connect…</span>
+            </div>
+
+            <!-- Share Link -->
+            <div class="rwc-share-row">
+                <input type="text" id="rwc-share-link" class="rwc-share-input" readonly placeholder="Share link…">
+                <button class="rwc-copy-btn" onclick="copyShareLink()" title="Copy Link">
+                    <i class="fa-solid fa-link"></i>
+                </button>
+            </div>
+
+            <button onclick="cancelPrivateRoom()" class="btn-danger" style="margin-top:1rem; width:100%;">
+                <i class="fa-solid fa-xmark"></i> Close Room
+            </button>
+        </div>
+    </div>
+
+    <!-- Game JS modules -->
+    <script src="js/api.js" defer></script>
+    <script src="js/audio.js" defer></script>
+    <script src="js/ai.js" defer></script>
+    <script src="js/socket.js" defer></script>
+    <script src="js/ui.js" defer></script>
+    <script src="js/gestures.js" defer></script>
+    <script src="js/voice.js" defer></script>
+    <script src="js/game.js" defer></script>
+    <script src="js/app.js" defer></script>
+</body>
+</html>
